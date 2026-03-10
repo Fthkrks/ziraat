@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hesap Takip - Ziraat Bankası</title>
+  <meta name="description" content="Kişisel finansal takip paneli - aylık gelir, gider ve yatırım analizi">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>💰 Hesap Takip Paneli</h1>
+        <div class="subtitle">Ziraat Bankası • Hesap hareketlerinizi yükleyin</div>
+      </div>
+      <div class="header-right">
+        <button class="upload-btn" onclick="showUploadModal()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          Yeni Dosya Yükle
+        </button>
+      </div>
+    </div>
+
+    <!-- Global Overview - tüm hesaplar dahil -->
+    <div class="global-overview" id="globalOverview" style="display:none;">
+      <div class="global-card">
+        <div class="global-icon">📥</div>
+        <div>
+          <div class="global-label">Toplam Gelir</div>
+          <div class="global-value income" id="globalIncome">0 ₺</div>
+        </div>
+      </div>
+      <div class="global-card">
+        <div class="global-icon">📤</div>
+        <div>
+          <div class="global-label">Toplam Gider</div>
+          <div class="global-value expense" id="globalExpense">0 ₺</div>
+        </div>
+      </div>
+      <div class="global-card">
+        <div class="global-icon">📊</div>
+        <div>
+          <div class="global-label">Net Durum</div>
+          <div class="global-value" id="globalNet">0 ₺</div>
+        </div>
+      </div>
+      <div class="global-card">
+        <div class="global-icon">🏦</div>
+        <div>
+          <div class="global-label">Güncel Bakiye</div>
+          <div class="global-value balance" id="globalBalance">0 ₺</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Tabs -->
+    <div class="main-tabs" id="mainTabs">
+      <button class="main-tab active" onclick="switchTab('genel')">🏠 Genel Harcamalar</button>
+      <button class="main-tab" onclick="switchTab('yatirim')">📈 Yatırım Hesabı</button>
+      <button class="main-tab" onclick="switchTab('doviz')">💱 Döviz Hesabı</button>
+    </div>
+
+    <!-- Month Filter -->
+    <div style="margin-bottom:24px;display:flex;justify-content:flex-end;">
+      <div class="filter-tabs" id="monthFilter"></div>
+    </div>
+
+    <!-- TAB: GENEL -->
+    <div id="tabGenel">
+      <div class="summary-grid" id="summaryCards"></div>
+      <div class="charts-grid">
+        <div class="chart-card full-width">
+          <h3>📊 Aylık Gelir / Gider</h3>
+          <canvas id="monthlyChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>🏷️ Kategori Dağılımı (Gider)</h3>
+          <canvas id="categoryChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>💰 Kategori Dağılımı (Gelir)</h3>
+          <canvas id="incomeCategoryChart"></canvas>
+        </div>
+      </div>
+      <div class="monthly-section">
+        <h3>📅 Aylık Özet Tablosu</h3>
+        <table class="month-table">
+          <thead>
+            <tr>
+              <th>Ay</th>
+              <th>Gelir</th>
+              <th>Gider</th>
+              <th>Net</th>
+              <th>İşlem</th>
+              <th>Oran</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyTableBody"></tbody>
+        </table>
+      </div>
+      <div class="transactions-section">
+        <h3>📋 İşlem Geçmişi</h3>
+        <div class="tx-count" id="txCount"></div>
+        <input type="text" class="search-box" id="searchBox" placeholder="İşlem ara... (açıklama, tutar, tarih)">
+        <div style="overflow-x:auto;">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Açıklama</th>
+                <th>Kategori</th>
+                <th style="text-align:right">Tutar</th>
+                <th style="text-align:right">Bakiye</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+
+    <!-- TAB: YATIRIM -->
+    <div id="tabYatirim" style="display:none;">
+      <div class="summary-grid" id="yatirimSummary"></div>
+      <div class="chart-card" style="margin-bottom:24px;">
+        <h3>📈 Aylık Yatırım Hareketleri</h3>
+        <canvas id="yatirimChart"></canvas>
+      </div>
+      <div class="transactions-section">
+        <h3>📋 Yatırım İşlemleri</h3>
+        <div class="tx-count" id="yatirimTxCount"></div>
+        <div style="overflow-x:auto;">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Açıklama</th>
+                <th style="text-align:right">Tutar</th>
+                <th style="text-align:right">Bakiye</th>
+              </tr>
+            </thead>
+            <tbody id="yatirimTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DOVIZ -->
+    <div id="tabDoviz" style="display:none;">
+      <div class="summary-grid" id="dovizSummary"></div>
+      <div class="chart-card" style="margin-bottom:24px;">
+        <h3>💱 Aylık Döviz Hareketleri</h3>
+        <canvas id="dovizChart"></canvas>
+      </div>
+      <div class="transactions-section">
+        <h3>📋 Döviz İşlemleri</h3>
+        <div class="tx-count" id="dovizTxCount"></div>
+        <div style="overflow-x:auto;">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Açıklama</th>
+                <th style="text-align:right">Tutar</th>
+                <th style="text-align:right">Bakiye</th>
+              </tr>
+            </thead>
+            <tbody id="dovizTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Modal -->
+  <div class="modal-overlay" id="uploadModal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>📂 Veri Dosyası Yüklensin mi?</h2>
+        <button class="close-btn" onclick="hideUploadModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Hesap hareketlerinizi (Excel formatında) analiz etmek için lütfen bankanızdan indirdiğiniz <strong>.xlsx veya
+            .xls</strong> dosyasını yükleyin.</p>
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent); margin-bottom: 12px;">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <h3>Dosya Seçin veya Sürükleyin</h3>
+          <p>Yalnızca .xlsx, .xls formatları</p>
+          <input type="file" id="fileInput" accept=".xlsx, .xls" style="display: none;">
+        </div>
+        <div id="uploadStatus" class="upload-status" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
